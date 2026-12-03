@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f5fc">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#06102a">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Dal video della partita al reel degli highlight: InstaPadel legge il QR dell'orologio e monta le clip sul telefono.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="InstaPadel">
+<title>InstaPadel</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f4fbf'/%3E%3Ccircle cx='32' cy='32' r='17' fill='%23d4ec1e'/%3E%3Cpath d='M19 24c8 4 18 4 26 0M19 40c8-4 18-4 26 0' stroke='%230a1f4d' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* InstaPadel — uno strumento da usare a bordo campo, col telefono in mano.
+   Colori: blu campo + giallo pallina. Barlow Condensed per titoli e numeri.
+   Mobile first: una colonna, tasto principale fisso in basso, controlli da almeno 44px. */
+:root{
+  --ease-out:cubic-bezier(.23,1,.32,1);
+  --ease-drawer:cubic-bezier(.32,.72,0,1);
+  /* se Barlow non arriva (rete lenta) restano font stretti già presenti sul telefono */
+  --cond:"Barlow Condensed","Avenir Next Condensed","Roboto Condensed","Arial Narrow",sans-serif-condensed,sans-serif;
+  --court:#1f4fbf; --ball:#d4ec1e; --ball-ink:#0a1f4d; --bad:#e5484d;
+  --bg:#f2f5fc; --surface:#ffffff; --surface-2:#e8eefb; --ink:#0a1f4d; --muted:#55648c;
+  --line:#d6dff3; --brand:#1f4fbf;
+  --shadow:0 1px 2px rgba(10,31,77,.05),0 10px 30px rgba(10,31,77,.07);
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#06102a;--surface:#0d1b42;--surface-2:#16295c;--ink:#eef2ff;--muted:#9eaed6;
+        --line:rgba(255,255,255,.1);--brand:#d4ec1e;--shadow:none}
+}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg);-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;
+  overscroll-behavior:none} /* niente pull-to-refresh: ricaricherebbe la pagina a metà montaggio */
+body{margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);
+  font:16px/1.5 Barlow,system-ui,-apple-system,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}
+button,.tap{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* ---------- barra in alto ---------- */
+.app-bar{position:sticky;top:0;z-index:5;background:var(--bg);
+  background:color-mix(in srgb,var(--bg) 86%,transparent);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  padding:calc(env(safe-area-inset-top,0px) + 10px) 16px 10px}
+.app-bar-in{max-width:560px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.logo{display:flex;align-items:center;gap:9px;font:800 25px/1 var(--cond);letter-spacing:.2px}
+.logo b{color:var(--brand)}
+.logo svg{width:28px;height:28px;flex:none}
+.icon-btn{width:44px;height:44px;flex:none;border-radius:50%;border:1px solid var(--line);background:var(--surface);
+  display:grid;place-items:center;cursor:pointer;transition:transform 140ms var(--ease-out),opacity 160ms ease}
+.icon-btn:active{transform:scale(.92)}
+.icon-btn:disabled{opacity:.35;cursor:default}
+.icon-btn svg{width:22px;height:22px}
+
+main{max-width:560px;margin:0 auto;padding:6px 16px calc(132px + env(safe-area-inset-bottom,0px))}
+.view{animation:enter 280ms var(--ease-out)}
+@keyframes enter{from{opacity:0;transform:translateY(10px)}}
+body[data-view=setup] #work,body[data-view=work] #setup{display:none}
+
+/* ---------- configurazione ---------- */
+.hero h1{font:800 clamp(42px,12vw,60px)/.92 var(--cond);text-transform:uppercase;
+  letter-spacing:-.4px;margin:14px 0 12px}
+.hero h1 em{font-style:normal;color:var(--brand)}
+.hero p{color:var(--muted);max-width:36ch;font-size:17px}
+
+.step{margin-top:28px}
+.step-h{display:flex;align-items:center;gap:10px;margin-bottom:12px;
+  font:700 13px/1 Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.step-h .n{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;
+  background:var(--ink);color:var(--bg);font:800 14px/1 var(--cond);letter-spacing:0}
+.hint{color:var(--muted);font-size:15px;margin:-4px 0 12px}
+
+/* scelta del video */
+.drop{position:relative;display:grid;min-height:184px;border:2px dashed var(--line);border-radius:24px;
+  background:var(--surface);box-shadow:var(--shadow);overflow:hidden;cursor:pointer;
+  transition:transform 140ms var(--ease-out),border-color 160ms ease}
+.drop:active{transform:scale(.98)}
+.drop:focus-within{outline:3px solid var(--ball);outline-offset:2px}
+.drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:3}
+.drop-body{position:relative;z-index:2;display:grid;place-items:center;align-content:center;gap:6px;padding:22px;text-align:center}
+.play{width:62px;height:62px;border-radius:50%;background:var(--ball);color:var(--ball-ink);display:grid;place-items:center;margin-bottom:6px}
+.play svg{width:26px;height:26px;margin-left:3px}
+.drop strong{font:800 24px/1.1 var(--cond);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drop small{font-size:14px;color:var(--muted)}
+.swap{display:none;position:absolute;top:12px;right:12px;z-index:2;padding:7px 12px;border-radius:99px;
+  background:rgba(6,16,42,.72);color:#fff;font:700 13px/1 Barlow,sans-serif;
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.thumb{position:absolute;inset:0;z-index:1}
+.thumb canvas{width:100%;height:100%;object-fit:cover;display:block}
+.drop.has-video{border-style:solid}
+.drop.has-video .swap{display:block}
+.drop.has-video .play{display:none}
+.drop.has-video .drop-body{place-items:end start;align-content:end;text-align:left}
+.drop.has-thumb{min-height:220px;border-color:transparent;color:#fff}
+.drop.has-thumb .thumb::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(6,16,42,.92),rgba(6,16,42,.1) 70%)}
+.drop.has-thumb small{color:#d6def5}
+.err,.drop small.err{color:var(--bad);font-weight:600}
+
+/* formato */
+.formats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.fmt{position:relative;display:grid;justify-items:center;align-content:start;gap:8px;padding:16px 6px 14px;
+  border:2px solid var(--line);border-radius:20px;background:var(--surface);box-shadow:var(--shadow);
+  cursor:pointer;text-align:center;
+  transition:transform 140ms var(--ease-out),border-color 160ms ease,background-color 160ms ease}
+.fmt:active{transform:scale(.97)}
+.fmt input{position:absolute;opacity:0;pointer-events:none}
+.fmt svg{height:58px;width:auto;color:var(--muted);transition:color 160ms ease}
+.fmt b{font:800 18px/1.05 var(--cond)}
+.fmt span{font-size:13px;line-height:1.25;color:var(--muted)}
+.fmt:has(input:checked){border-color:var(--brand);background:var(--surface-2)}
+.fmt:has(input:checked) svg{color:var(--brand)}
+.fmt:has(input:focus-visible){outline:3px solid var(--ball);outline-offset:2px}
+
+/* secondi prima / dopo */
+.steppers{display:grid;gap:10px}
+.stepper{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 10px 10px 18px;
+  border:1px solid var(--line);border-radius:20px;background:var(--surface);box-shadow:var(--shadow)}
+.stepper label{display:grid;gap:1px;font-weight:700}
+.stepper label span{font-weight:400;font-size:14px;color:var(--muted)}
+.ctrl{display:flex;align-items:center;gap:4px;flex:none}
+.ctrl button{width:48px;height:48px;border-radius:50%;border:0;background:var(--surface-2);cursor:pointer;
+  display:grid;place-items:center;transition:transform 120ms var(--ease-out)}
+.ctrl button:active{transform:scale(.9)}
+.ctrl button svg{width:20px;height:20px}
+.val{display:flex;align-items:baseline;justify-content:center;width:64px}
+.val input{width:2.3ch;border:0;padding:0;background:transparent;color:var(--ink);text-align:right;
+  font:800 34px/1 var(--cond);font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield}
+.val input::-webkit-outer-spin-button,.val input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.val i{font:700 20px/1 var(--cond);font-style:normal;color:var(--muted);margin-left:1px}
+
+/* titolo */
+.field input{width:100%;min-height:56px;padding:0 18px;border:1px solid var(--line);border-radius:18px;
+  background:var(--surface);box-shadow:var(--shadow);color:var(--ink);
+  font:700 18px/1 Barlow,sans-serif;letter-spacing:.3px}
+.field small{display:block;margin-top:8px;color:var(--muted);font-size:14px}
+
+.help-row{margin-top:28px;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;
+  border:1px solid var(--line);border-radius:20px;background:transparent;cursor:pointer;text-align:left;
+  transition:transform 140ms var(--ease-out)}
+.help-row:active{transform:scale(.98)}
+.help-row .q{width:36px;height:36px;flex:none;border-radius:50%;background:var(--surface-2);display:grid;place-items:center;
+  font:800 19px/1 var(--cond)}
+.help-row b{display:block}
+.help-row span span{font-size:14px;color:var(--muted)}
+.help-row svg{width:20px;height:20px;margin-left:auto;color:var(--muted);flex:none}
+
+/* ---------- lavoro in corso ---------- */
+.work-h{display:flex;align-items:center;gap:12px;margin:8px 0 14px}
+.work-h h2{font:800 30px/1 var(--cond);text-transform:uppercase}
+.pv{display:grid;place-items:center;min-height:260px;border-radius:24px;background:#000;overflow:hidden}
+.pv:empty{display:none}
+.pv canvas,.pv video{display:block;max-width:100%;max-height:50dvh;width:auto;height:auto}
+.scan{position:relative;width:128px;height:128px;color:#fff}
+.scan svg{width:100%;height:100%;opacity:.85}
+.scan i{position:absolute;left:-10px;right:-10px;top:0;height:3px;border-radius:3px;background:var(--ball);
+  box-shadow:0 0 16px 2px rgba(212,236,30,.7);animation:scan 1.5s ease-in-out infinite alternate}
+@keyframes scan{to{transform:translateY(125px)}}
+
+.status{margin-top:14px;padding:18px;border:1px solid var(--line);border-radius:24px;background:var(--surface);box-shadow:var(--shadow)}
+.status-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+#stage{font:800 22px/1.15 var(--cond)}
+.pct{font:800 52px/.85 var(--cond);font-variant-numeric:tabular-nums;color:var(--brand)}
+.bar{height:8px;margin:14px 0 10px;border-radius:99px;background:var(--surface-2);overflow:hidden}
+.bar span{display:block;height:100%;width:0;border-radius:inherit;background:var(--brand);transition:width 200ms linear}
+#detail{font-size:15px;color:var(--muted)}
+#detail.err{color:var(--bad)}
+.chips-wrap{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.chips-wrap p{font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{padding:4px 11px;border-radius:99px;background:var(--surface-2);font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
+#saveMsg{margin-top:12px;font-size:15px;color:var(--muted)}
+#saveMsg:empty{display:none}
+
+/* ---------- tasto fisso in basso ---------- */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:6;
+  padding:22px 16px calc(12px + env(safe-area-inset-bottom,0px));
+  background:linear-gradient(to top,var(--bg) 58%,transparent)}
+.dock-in{max-width:560px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.btn{flex:1;min-height:60px;padding:0 20px;border:0;border-radius:20px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  font:800 22px/1 var(--cond);letter-spacing:.3px;text-transform:uppercase;
+  transition:transform 140ms var(--ease-out),background-color 160ms ease,color 160ms ease,box-shadow 160ms ease}
+.btn:active:not(:disabled){transform:scale(.97)}
+.btn svg{width:22px;height:22px;flex:none}
+.btn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn.primary{background:var(--ball);color:var(--ball-ink);box-shadow:0 10px 28px rgba(160,190,0,.28)}
+.btn.ghost{flex:0 0 auto;background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{background:var(--surface-2);color:var(--muted);box-shadow:none;cursor:not-allowed}
+.dock-note{flex:1;justify-content:center;text-align:center;font-size:15px;color:var(--muted);padding:18px 0}
+.dock [data-show]{display:none}
+body[data-mode=setup] .dock [data-show~=setup],
+body[data-mode=busy] .dock [data-show~=busy],
+body[data-mode=done] .dock [data-show~=done],
+body[data-mode=fail] .dock [data-show~=fail],
+body[data-mode=fail][data-retry] .dock [data-show~=retry]{display:flex}
+
+/* ---------- guida (pannello dal basso) ---------- */
+dialog.sheet{width:100%;max-width:560px;max-height:88dvh;margin:auto auto 0;padding:10px 22px calc(22px + env(safe-area-inset-bottom,0px));
+  border:0;border-radius:28px 28px 0 0;background:var(--surface);color:var(--ink);
+  overflow:auto;overscroll-behavior:contain;transition:transform 360ms var(--ease-drawer)}
+dialog.sheet::backdrop{background:rgba(3,8,22,.55);transition:opacity 360ms ease}
+@starting-style{
+  dialog.sheet[open]{transform:translateY(100%)}
+  dialog.sheet[open]::backdrop{opacity:0}
+}
+.grabber{width:42px;height:5px;margin:2px auto 18px;border-radius:99px;background:var(--line)}
+.sheet h2{font:800 32px/1 var(--cond);text-transform:uppercase;margin-bottom:18px}
+.howto{list-style:none;margin:0 0 22px;padding:0;display:grid;gap:16px;counter-reset:s}
+.howto li{display:grid;grid-template-columns:34px 1fr;gap:14px;align-items:start;counter-increment:s}
+.howto li::before{content:counter(s);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;
+  background:var(--ball);color:var(--ball-ink);font:800 18px/1 var(--cond)}
+.howto b{display:block;font:800 19px/1.2 var(--cond);margin:5px 0 2px}
+.howto span{color:var(--muted);font-size:15px}
+.sheet .btn{width:100%}
+
+@media (hover:hover) and (pointer:fine){
+  .drop:hover{border-color:var(--brand)}
+  .fmt:hover{border-color:var(--brand)}
+  .icon-btn:hover,.help-row:hover{border-color:var(--brand)}
+  .ctrl button:hover{background:var(--line)}
+  .btn.primary:hover:not(:disabled){filter:brightness(1.05)}
+}
+@media (prefers-reduced-motion:reduce){
+  .view{animation:fade 200ms ease}
+  .scan i{animation:none;top:50%}
+  .bar span{transition:none}
+  dialog.sheet{transition:none}
+}
+@keyframes fade{from{opacity:0}}
+</style>
+</head>
+<body data-view="setup" data-mode="setup">
+
+<header class="app-bar">
+ <div class="app-bar-in">
+  <div class="logo" aria-label="InstaPadel">
+   <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#1f4fbf"/><circle cx="32" cy="32" r="17" fill="#d4ec1e"/><path d="M19 24c8 4 18 4 26 0M19 40c8-4 18-4 26 0" stroke="#0a1f4d" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+   <span>Insta<b>Padel</b></span>
+  </div>
+  <button class="icon-btn" id="helpTop" type="button" aria-label="Come si usa">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.4-2.6 4"/><circle cx="12" cy="17.4" r=".6" fill="currentColor"/></svg>
+  </button>
+ </div>
+</header>
+
+<main>
+ <!-- ===== CONFIGURAZIONE ===== -->
+ <div id="setup" class="view">
+  <section class="hero">
+   <h1>Dal match<br>al <em>reel</em>.</h1>
+   <p>Scegli il video della partita: InstaPadel trova il QR dell'orologio e monta da solo i tuoi highlight.</p>
+  </section>
+
+  <section class="step" aria-labelledby="s1">
+   <h2 class="step-h" id="s1"><span class="n">1</span>Video della partita</h2>
+   <label class="drop tap" id="pick">
+    <input type="file" id="file" accept="video/*" aria-describedby="vmeta">
+    <div class="thumb" id="thumb"></div>
+    <span class="swap">Cambia</span>
+    <div class="drop-body">
+     <span class="play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.8v14.4a1 1 0 0 0 1.5.9l11.4-7.2a1 1 0 0 0 0-1.8L8.5 3.9A1 1 0 0 0 7 4.8z"/></svg></span>
+     <strong id="pickTxt">Scegli il video</strong>
+     <small id="vmeta">Dalla galleria · alla fine deve vedersi il QR dell'orologio</small>
+    </div>
+   </label>
+  </section>
+
+  <section class="step" aria-labelledby="s2">
+   <h2 class="step-h" id="s2"><span class="n">2</span>Formato</h2>
+   <div class="formats" role="radiogroup" aria-labelledby="s2">
+    <label class="fmt tap">
+     <input type="radio" name="fmt" value="vfull" checked>
+     <svg viewBox="0 0 34 58" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="1.5" y="1.5" width="31" height="55" rx="5"/><rect x="5" y="20" width="24" height="17" rx="1.5" fill="currentColor" fill-opacity=".18"/><path d="M17 20v17M5 28.5h24" stroke-width="1.6"/><path d="M8 10h18" stroke-width="3" stroke-linecap="round"/></svg>
+     <b>Intero</b><span>verticale 9:16</span>
+    </label>
+    <label class="fmt tap">
+     <input type="radio" name="fmt" value="vzoom">
+     <svg viewBox="0 0 34 58" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="1.5" y="1.5" width="31" height="55" rx="5" fill="currentColor" fill-opacity=".18"/><path d="M17 1.5v55M1.5 29h31M8 16h18M8 42h18" stroke-width="1.6"/></svg>
+     <b>Zoom</b><span>verticale 9:16</span>
+    </label>
+    <label class="fmt tap">
+     <input type="radio" name="fmt" value="h">
+     <svg viewBox="0 0 58 58" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="1.5" y="13" width="55" height="32" rx="5" fill="currentColor" fill-opacity=".18"/><path d="M29 13v32M13 29h32M13 13v32M45 13v32" stroke-width="1.6"/></svg>
+     <b>Largo</b><span>orizzontale 16:9</span>
+    </label>
+   </div>
+  </section>
+
+  <section class="step" aria-labelledby="s3">
+   <h2 class="step-h" id="s3"><span class="n">3</span>Durata delle clip</h2>
+   <p class="hint">Quanti secondi tenere prima e dopo ogni tocco su CLIP.</p>
+   <div class="steppers">
+    <div class="stepper">
+     <label for="before">Prima del tocco<span>il punto che hai giocato</span></label>
+     <div class="ctrl">
+      <button type="button" data-for="before" data-step="-5" aria-label="Meno 5 secondi prima"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+      <span class="val"><input type="number" id="before" min="5" max="60" value="25" inputmode="numeric" enterkeyhint="done"><i>s</i></span>
+      <button type="button" data-for="before" data-step="5" aria-label="Più 5 secondi prima"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg></button>
+     </div>
+    </div>
+    <div class="stepper">
+     <label for="after">Dopo il tocco<span>l'esultanza</span></label>
+     <div class="ctrl">
+      <button type="button" data-for="after" data-step="-1" aria-label="Meno 1 secondo dopo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+      <span class="val"><input type="number" id="after" min="0" max="20" value="5" inputmode="numeric" enterkeyhint="done"><i>s</i></span>
+      <button type="button" data-for="after" data-step="1" aria-label="Più 1 secondo dopo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg></button>
+     </div>
+    </div>
+   </div>
+  </section>
+
+  <section class="step" aria-labelledby="s4">
+   <h2 class="step-h" id="s4"><span class="n">4</span>Titolo del reel</h2>
+   <div class="field">
+    <input type="text" id="title" maxlength="32" value="PADEL HIGHLIGHTS" autocapitalize="characters" autocomplete="off" enterkeyhint="done" aria-labelledby="s4">
+    <small>Compare all'inizio e sopra ogni clip.</small>
+   </div>
+  </section>
+
+  <button class="help-row tap" id="helpBottom" type="button">
+   <span class="q" aria-hidden="true">?</span>
+   <span><b>Come si usa in campo</b><span>Telefono, orologio e QR in 5 passi</span></span>
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+  </button>
+ </div>
+
+ <!-- ===== MONTAGGIO ===== -->
+ <div id="work" class="view">
+  <div class="work-h">
+   <button class="icon-btn" id="back" type="button" aria-label="Torna alle impostazioni" disabled>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+   </button>
+   <h2>Il tuo reel</h2>
+  </div>
+  <div class="pv" id="pv"></div>
+  <div class="status">
+   <div class="status-top">
+    <div id="stage" aria-live="polite">…</div>
+    <div class="pct" id="pct" aria-hidden="true">0%</div>
+   </div>
+   <div class="bar" role="progressbar" aria-label="Avanzamento" aria-valuemin="0" aria-valuemax="100"><span id="prog"></span></div>
+   <div id="detail"></div>
+   <div class="chips-wrap" id="chipsWrap" hidden>
+    <p>Tocchi trovati nel video</p>
+    <div class="chips" id="chips"></div>
+   </div>
+   <div id="saveMsg" aria-live="polite"></div>
+  </div>
+ </div>
+</main>
+
+<div class="dock">
+ <div class="dock-in">
+  <button class="btn primary" id="go" type="button" data-show="setup" disabled>
+   <span id="goLabel">Scegli un video</span>
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+  </button>
+  <p class="dock-note" data-show="busy">Tieni lo schermo acceso e la pagina aperta</p>
+  <button class="btn primary" id="save" type="button" data-show="done">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+   Salva il reel
+  </button>
+  <button class="btn primary" id="retry" type="button" data-show="retry" aria-label="Cerca il QR in tutto il video (più lento)">Cerca ovunque</button>
+  <button class="btn ghost" id="again" type="button" data-show="done fail">Nuovo</button>
+ </div>
+</div>
+
+<dialog class="sheet" id="help" aria-labelledby="helpTitle">
+ <div class="grabber" aria-hidden="true"></div>
+ <h2 id="helpTitle">Come si usa in campo</h2>
+ <ol class="howto">
+  <li><div><b>Prepara il telefono</b><span>Attaccalo al vetro di fondo, grandangolo 0.5x, video 1080p a 30 fps, e avvia la registrazione.</span></div></li>
+  <li><div><b>Avvia l'orologio</b><span>Apri InstaPadel sul GTR 3 e premi INIZIA.</span></div></li>
+  <li><div><b>Segna i punti belli</b><span>Dopo un bel punto tocca CLIP: l'orologio vibra e lo salva.</span></div></li>
+  <li><div><b>Mostra il QR</b><span>A fine partita premi FINE due volte e tieni il QR a 10–15 cm dall'obiettivo per 3–4 secondi. Poi ferma la registrazione.</span></div></li>
+  <li><div><b>Crea il reel</b><span>Apri questa pagina, scegli il video e premi Crea il reel.</span></div></li>
+ </ol>
+ <button class="btn primary" id="helpClose" type="button">Ho capito</button>
+</dialog>
+
+<template id="scanTpl">
+ <div class="scan" aria-hidden="true">
+  <svg viewBox="0 0 100 100" fill="currentColor"><path d="M4 4h28v28H4zM10 10v16h16V10zM14 14h8v8h-8zM68 4h28v28H68zm6 6v16h16V10zm4 4h8v8h-8zM4 68h28v28H4zm6 6v16h16V74zm4 4h8v8h-8z" fill-rule="evenodd"/><path d="M40 6h6v6h-6zM50 14h6v6h-6zM40 24h6v6h-6zM56 30h6v6h-6zM44 40h6v6h-6zM8 42h6v6H8zM22 46h6v6h-6zM60 46h6v6h-6zM74 40h6v6h-6zM88 48h6v6h-6zM40 56h6v6h-6zM52 64h6v6h-6zM70 62h6v6h-6zM84 68h6v6h-6zM42 78h6v6h-6zM58 82h6v6h-6zM72 86h6v6h-6zM88 88h6v6h-6z"/></svg>
+  <i></i>
+ </div>
+</template>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const fmtT = s => { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60), ss = s % 60; return m + ':' + String(ss).padStart(2, '0'); };
+const body = document.body;
+
+// jsQR: libreria per leggere i QR (caricata da CDN, con riserva)
+let jsQRReady = null;
+function loadJsQR() {
+  if (window.jsQR) return Promise.resolve();
+  if (jsQRReady) return jsQRReady;
+  const srcs = ['https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js', 'https://unpkg.com/jsqr@1.4.0/dist/jsQR.js'];
+  jsQRReady = new Promise((res, rej) => {
+    const tryAt = i => {
+      if (i >= srcs.length) return rej(new Error('Non riesco a caricare il lettore QR: controlla la connessione.'));
+      const s = document.createElement('script'); s.src = srcs[i];
+      s.onload = () => window.jsQR ? res() : tryAt(i + 1);
+      s.onerror = () => tryAt(i + 1);
+      document.head.appendChild(s);
+    };
+    tryAt(0);
+  });
+  return jsQRReady;
+}
+if (!window.PCLIP_DECODE) loadJsQR().catch(() => {});
+
+// download tramite Claude (se la pagina è aperta come artifact)
+let downloads = null;
+try { if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { downloads = d; }).catch(() => {}); } catch (e) {}
+
+// ---------- impostazioni (ricordate tra una visita e l'altra) ----------
+const LIMITS = { before: [5, 60, 25], after: [0, 20, 5] };
+const getFmt = () => { const r = document.querySelector('input[name=fmt]:checked'); return r ? r.value : 'vfull'; };
+function clampField(id) {
+  const el = $('#' + id), [lo, hi, def] = LIMITS[id];
+  let v = parseInt(el.value, 10);
+  if (isNaN(v)) v = def;
+  el.value = Math.max(lo, Math.min(hi, v));
+}
+const remember = () => {
+  try { localStorage.setItem('padelclip', JSON.stringify({ title: $('#title').value, fmt: getFmt(), before: $('#before').value, after: $('#after').value })); } catch (e) {}
+};
+try {
+  const saved = JSON.parse(localStorage.getItem('padelclip') || '{}');
+  ['title', 'before', 'after'].forEach(k => { if (saved[k] != null) $('#' + k).value = saved[k]; });
+  if (saved.fmt) { const r = document.querySelector('input[name=fmt][value="' + saved.fmt + '"]'); if (r) r.checked = true; }
+  clampField('before'); clampField('after');
+} catch (e) {}
+['before', 'after'].forEach(id => $('#' + id).addEventListener('change', () => { clampField(id); remember(); }));
+$('#title').addEventListener('change', remember);
+document.querySelectorAll('input[name=fmt]').forEach(r => r.addEventListener('change', remember));
+document.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => {
+  const id = b.dataset.for, el = $('#' + id);
+  el.value = (parseInt(el.value, 10) || 0) + parseInt(b.dataset.step, 10);
+  clampField(id); remember();
+}));
+
+// ---------- scelta del video ----------
+const vid = document.createElement('video');
+vid.playsInline = true; vid.setAttribute('playsinline', ''); vid.preload = 'auto'; vid.crossOrigin = 'anonymous';
+let fileUrl = null, busy = false, result = null, resultUrl = null, lastSegs = null, actx = null, audioDest = null;
+
+function setGo(enabled, label) { $('#go').disabled = !enabled; $('#goLabel').textContent = label; }
+
+async function makeThumb() {
+  await seek(Math.min(1, vid.duration / 3));
+  await sleep(40);
+  const w = vid.videoWidth, h = vid.videoHeight;
+  if (!w || !h) return;
+  const k = 560 / Math.max(w, h);
+  const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(vid, 0, 0, c.width, c.height);
+  const d = x.getImageData(0, 0, c.width, c.height).data;
+  let sum = 0, n = 0;
+  for (let i = 0; i < d.length; i += 4 * 211) { sum += d[i] + d[i + 1] + d[i + 2]; n++; }
+  if (!n || sum / n / 3 < 6) return; // fotogramma ancora nero: tengo la grafica normale
+  $('#thumb').replaceChildren(c);
+  $('#pick').classList.add('has-thumb');
+}
+
+$('#file').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  if (fileUrl) URL.revokeObjectURL(fileUrl);
+  fileUrl = URL.createObjectURL(f);
+  vid.src = fileUrl;
+  const pick = $('#pick'), meta = $('#vmeta');
+  pick.classList.add('has-video'); pick.classList.remove('has-thumb'); $('#thumb').replaceChildren();
+  $('#pickTxt').textContent = f.name;
+  meta.textContent = 'Carico il video…'; meta.classList.remove('err');
+  setGo(false, 'Carico il video…');
+  try {
+    await new Promise((res, rej) => { vid.onloadedmetadata = res; vid.onerror = () => rej(new Error('Formato video non leggibile da questo browser.')); });
+    if (!isFinite(vid.duration)) { // alcuni file non dichiarano la durata: la ricavo andando in fondo
+      await new Promise(res => { vid.ondurationchange = () => isFinite(vid.duration) && res(); setTimeout(res, 4000); vid.currentTime = 1e101; });
+      vid.ondurationchange = null; vid.currentTime = 0;
+      if (!isFinite(vid.duration)) throw new Error('Non riesco a leggere la durata di questo video.');
+    }
+    meta.textContent = fmtT(vid.duration) + ' · ' + vid.videoWidth + '×' + vid.videoHeight + ' · ' + (f.size / 1048576).toFixed(0) + ' MB';
+    await Promise.race([makeThumb().catch(() => {}), sleep(2500)]);
+    setGo(true, 'Crea il reel');
+  } catch (err) {
+    meta.textContent = err.message; meta.classList.add('err');
+    setGo(false, 'Scegli un altro video');
+  }
+});
+
+// ---------- avanzamento ----------
+function setProg(p) {
+  const v = Math.max(0, Math.min(100, Math.round(p * 100)));
+  $('#prog').style.width = v + '%';
+  $('#pct').textContent = v + '%';
+  $('.bar').setAttribute('aria-valuenow', v);
+}
+function setStage(t, p, d) {
+  $('#stage').textContent = t;
+  if (p != null) setProg(p);
+  if (d != null) $('#detail').textContent = d;
+}
+const setMode = m => { body.dataset.mode = m; };
+
+function seek(t) {
+  return new Promise(res => {
+    const target = Math.max(0, Math.min(t, vid.duration - 0.05));
+    let done = false;
+    const fin = () => { if (done) return; done = true; vid.removeEventListener('seeked', fin); res(); };
+    vid.addEventListener('seeked', fin);
+    setTimeout(fin, 4000);
+    vid.currentTime = target;
+  });
+}
+
+// ---------- lettura del QR dai fotogrammi ----------
+const sc = document.createElement('canvas');
+const sctx = sc.getContext('2d', { willReadFrequently: true });
+async function decodeAt(t) {
+  await seek(t);
+  await sleep(20);
+  const w = vid.videoWidth, h = vid.videoHeight;
+  const k = Math.min(1, 1600 / Math.max(w, h));
+  sc.width = Math.round(w * k); sc.height = Math.round(h * k);
+  sctx.drawImage(vid, 0, 0, sc.width, sc.height);
+  if (window.PCLIP_DECODE) return parseQR(await window.PCLIP_DECODE(sc));
+  const img = sctx.getImageData(0, 0, sc.width, sc.height);
+  const r = window.jsQR(img.data, sc.width, sc.height, { inversionAttempts: 'dontInvert' });
+  return parseQR(r && r.data);
+}
+function parseQR(s) {
+  if (!s || s.indexOf('PC1.') !== 0) return null;
+  const p = s.split('.');
+  const ages = p.slice(2).filter(x => x !== '').map(x => parseInt(x, 36));
+  if (ages.some(a => isNaN(a))) return null;
+  return { raw: s, ages };
+}
+
+// Trova l'ultimo QR, poi risale all'istante esatto in cui è cambiato
+async function findSync(fullScan) {
+  const dur = vid.duration;
+  const span = fullScan ? dur : Math.min(dur, 150);
+  const step = fullScan ? 1 : 0.5;
+  let hit = null, hitT = 0;
+  for (let t = dur - 0.15, i = 0; t >= dur - span; t -= step, i++) {
+    setStage('Cerco il QR dell\'orologio…', (dur - t) / span * 0.5, 'Controllo ' + fmtT(t) + ' di ' + fmtT(dur));
+    const r = await decodeAt(t);
+    if (r) { hit = r; hitT = t; break; }
+  }
+  if (!hit) return null;
+  setStage('QR trovato, allineo i tempi…', 0.55, '');
+  // passi da 0,1 s all'indietro: cerco il momento in cui il contenuto del QR è cambiato
+  const seq = [{ t: hitT, r: hit }];
+  for (let k = 1; k <= 30; k++) {
+    const t = hitT - k * 0.1;
+    if (t < 0) break;
+    seq.unshift({ t, r: await decodeAt(t) });
+  }
+  let firstSeen = seq.find(x => x.r) ? seq.find(x => x.r).t : hitT;
+  // da quando si vede il QR? (per non mettere l'orologio dentro l'ultima clip)
+  for (let t = firstSeen - 0.5, miss = 0; t > 0 && t > hitT - 30 && miss < 2; t -= 0.5) {
+    if (await decodeAt(t)) { firstSeen = t; miss = 0; } else miss++;
+  }
+  let gen = null, content = null;
+  for (let i = seq.length - 1; i > 0; i--) {
+    const a = seq[i - 1], b = seq[i];
+    if (a.r && b.r && a.r.raw !== b.r.raw) { gen = b.t; content = b.r; break; }
+  }
+  if (!gen) { // nessun cambio visto: uso il primo fotogramma con quel contenuto (errore max ~1 s)
+    const same = seq.filter(x => x.r && x.r.raw === hit.raw);
+    gen = same.length ? same[0].t : hitT; content = hit;
+  }
+  return { gen, ages: content.ages, firstSeen, raw: content.raw };
+}
+
+function buildSegments(sync, before, after) {
+  const limit = Math.max(0, sync.firstSeen - 1);
+  const taps = sync.ages.map(a => sync.gen - a).filter(t => t > 0 && t < limit + after).sort((a, b) => a - b);
+  const segs = [];
+  for (const t of taps) {
+    const s = Math.max(0, t - before), e = Math.min(limit, t + after);
+    if (e - s < 2) continue;
+    const prev = segs[segs.length - 1];
+    if (prev && s <= prev.e + 0.5) { prev.e = Math.max(prev.e, e); prev.taps.push(t); }
+    else segs.push({ s, e, taps: [t] });
+  }
+  return segs;
+}
+
+// ---------- montaggio ----------
+function pickMime() {
+  const c = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  if (!window.MediaRecorder) return null;
+  for (const m of c) { try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (e) {} }
+  return '';
+}
+
+async function render(segs, opts) {
+  const fmt = opts.fmt, W = fmt === 'h' ? 1280 : 720, H = fmt === 'h' ? 720 : 1280;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  const small = document.createElement('canvas'); small.width = 24; small.height = 42;
+  const sctx2 = small.getContext('2d');
+  $('#pv').replaceChildren(cv);
+  const stream = cv.captureStream(30);
+  if (audioDest) audioDest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+  const mime = pickMime();
+  if (mime === null) throw new Error('Questo browser non può registrare video (MediaRecorder assente). Aggiorna iOS.');
+  const rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 6000000 } : { videoBitsPerSecond: 6000000 });
+  const chunks = [];
+  rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  const stopped = new Promise(r => rec.onstop = r);
+  rec.start(1000);
+
+  const title = (opts.title || 'PADEL HIGHLIGHTS').toUpperCase();
+  const today = new Date().toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
+  const font = (s, w) => w + ' ' + s + 'px "Barlow Condensed", Barlow, sans-serif';
+
+  function card(big, sub) {
+    ctx.fillStyle = '#1f4fbf'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 6;
+    ctx.strokeRect(W * .08, H * .08, W * .84, H * .84);
+    ctx.beginPath(); ctx.moveTo(W * .08, H / 2); ctx.lineTo(W * .92, H / 2); ctx.stroke();
+    ctx.fillStyle = '#d4ec1e'; ctx.beginPath(); ctx.arc(W * .78, H * .2, Math.min(W, H) * .05, 0, 7); ctx.fill();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
+    fitText(big, W / 2, H / 2 - (sub ? 40 : 0), W * .8, fmt === 'h' ? 110 : 96, '800');
+    if (sub) { ctx.fillStyle = '#d4ec1e'; fitText(sub, W / 2, H / 2 + 60, W * .8, 40, '700'); }
+  }
+  function fitText(t, x, y, maxW, size, w) {
+    let s = size; ctx.font = font(s, w);
+    while (ctx.measureText(t).width > maxW && s > 18) { s -= 4; ctx.font = font(s, w); }
+    ctx.fillText(t, x, y);
+  }
+  function frame(n) {
+    const vw = vid.videoWidth, vh = vid.videoHeight;
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    if (fmt === 'h') {
+      const k = Math.min(W / vw, H / vh), dw = vw * k, dh = vh * k;
+      ctx.drawImage(vid, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    } else if (fmt === 'vzoom') {
+      const k = Math.max(W / vw, H / vh), sw = W / k, sh = H / k;
+      ctx.drawImage(vid, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, W, H);
+    } else {
+      // sfondo sfocato + campo intero al centro
+      const kb = Math.max(small.width / vw, small.height / vh), bw = small.width / kb, bh = small.height / kb;
+      sctx2.drawImage(vid, (vw - bw) / 2, (vh - bh) / 2, bw, bh, 0, 0, small.width, small.height);
+      ctx.imageSmoothingEnabled = true; ctx.drawImage(small, 0, 0, W, H);
+      ctx.fillStyle = 'rgba(7,20,51,.45)'; ctx.fillRect(0, 0, W, H);
+      const k = Math.min(W / vw, H / vh), dw = vw * k, dh = vh * k, y = (H - dh) / 2;
+      ctx.drawImage(vid, (W - dw) / 2, y, dw, dh);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
+      fitText(title, W / 2, y - 110, W * .86, 72, '800');
+      ctx.fillStyle = '#d4ec1e'; fitText(today, W / 2, y - 50, W * .86, 34, '700');
+    }
+    // etichetta #n
+    const lbl = '#' + n, ps = fmt === 'h' ? 40 : 46;
+    ctx.font = font(ps, '800'); const tw = ctx.measureText(lbl).width;
+    const bx = 28, by = H - ps - 60;
+    ctx.fillStyle = '#d4ec1e'; roundRect(bx, by, tw + 36, ps + 22, (ps + 22) / 2); ctx.fill();
+    ctx.fillStyle = '#0a1f4d'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(lbl, bx + 18, by + (ps + 22) / 2 + 2);
+  }
+  function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  async function hold(fn, ms) { const t0 = performance.now(); while (performance.now() - t0 < ms) { fn(); await sleep(33); } }
+  const nextFrame = cb => ('requestVideoFrameCallback' in vid) ? vid.requestVideoFrameCallback(cb) : requestAnimationFrame(cb);
+
+  const total = segs.reduce((a, s) => a + s.e - s.s, 0);
+  let doneT = 0;
+  await hold(() => card(title, segs.length + ' highlight · ' + today), 1600);
+  for (let i = 0; i < segs.length; i++) {
+    const sg = segs[i];
+    setStage('Monto l\'highlight ' + (i + 1) + ' di ' + segs.length, 0.6 + 0.4 * doneT / total, 'Dal minuto ' + fmtT(sg.s) + ' al ' + fmtT(sg.e));
+    const seeking = seek(sg.s);
+    await hold(() => card('#' + (i + 1), fmtT(sg.taps[sg.taps.length - 1])), 600);
+    await seeking;
+    await new Promise((res) => {
+      let finished = false;
+      const end = () => { if (finished) return; finished = true; vid.pause(); res(); };
+      const step = () => {
+        if (finished) return;
+        frame(i + 1);
+        const p = Math.min(1, (vid.currentTime - sg.s) / (sg.e - sg.s));
+        setProg(0.6 + 0.4 * (doneT + p * (sg.e - sg.s)) / total);
+        if (vid.currentTime >= sg.e || vid.ended) return end();
+        nextFrame(step);
+      };
+      vid.onended = end;
+      // rete di sicurezza: alcuni browser non chiamano i frame callback in background
+      const guard = setInterval(() => { if (finished) return clearInterval(guard); frame(i + 1); if (vid.currentTime >= sg.e || vid.ended) { clearInterval(guard); end(); } }, 250);
+      vid.play().then(() => nextFrame(step)).catch(err => { clearInterval(guard); finished = true; res(); });
+    });
+    doneT += sg.e - sg.s;
+  }
+  await hold(() => card(title, 'InstaPadel'), 1200);
+  rec.stop();
+  await stopped;
+  const type = (mime || chunks[0] && chunks[0].type || 'video/webm').split(';')[0];
+  return new Blob(chunks, { type });
+}
+
+// ---------- schermate ----------
+function showWork() {
+  body.dataset.view = 'work';
+  $('#back').disabled = true;
+  window.scrollTo(0, 0);
+}
+function showSetup() {
+  if (busy) return;
+  body.dataset.view = 'setup';
+  delete body.dataset.retry;
+  setMode('setup');
+  $('#pv').replaceChildren();
+  if (resultUrl) { URL.revokeObjectURL(resultUrl); resultUrl = null; }
+  result = null;
+  window.scrollTo(0, 0);
+}
+
+async function run(fullScan) {
+  if (busy) return;
+  busy = true; $('#go').disabled = true;
+  showWork(); setMode('busy'); delete body.dataset.retry;
+  $('#chips').replaceChildren(); $('#chipsWrap').hidden = true; $('#saveMsg').textContent = '';
+  $('#pv').replaceChildren($('#scanTpl').content.cloneNode(true));
+  $('#detail').className = ''; setProg(0);
+  let endMode = 'fail', wake = null;
+  try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+  try {
+    if (!window.PCLIP_DECODE) { setStage('Preparo il lettore QR…', 0.02, ''); await loadJsQR(); }
+    const sync = await findSync(fullScan);
+    if (!sync) {
+      setStage('Non trovo il QR dell\'orologio', 0.5, 'Negli ultimi secondi del video deve vedersi il QR da vicino (10–15 cm), fermo e a fuoco.' + (fullScan ? '' : ' Con "Cerca ovunque" controllo tutto il video (più lento).'));
+      $('#detail').className = 'err';
+      if (!fullScan) body.dataset.retry = '1';
+      return;
+    }
+    const before = Math.max(3, +$('#before').value || 25), after = Math.max(0, +$('#after').value || 5);
+    const segs = buildSegments(sync, before, after);
+    lastSegs = segs; window.PCLIP_SEGS = segs; window.PCLIP_SYNC = sync;
+    const chips = sync.ages.map(a => sync.gen - a).filter(t => t > 0).sort((a, b) => a - b).map(t => { const s = document.createElement('span'); s.textContent = fmtT(t); return s; });
+    $('#chips').replaceChildren(...chips); $('#chipsWrap').hidden = !chips.length;
+    if (!segs.length) { setStage('Il QR c\'è, ma nessun tocco cade nel video', 0.6, 'Hai premuto INIZIA dopo aver avviato la registrazione?'); return; }
+    setStage('Trovati ' + sync.ages.length + ' tocchi → ' + segs.length + ' clip', 0.6, '');
+    result = await render(segs, { fmt: getFmt(), title: $('#title').value });
+    const out = document.createElement('video');
+    out.controls = true; out.playsInline = true; out.setAttribute('playsinline', '');
+    resultUrl = URL.createObjectURL(result); out.src = resultUrl;
+    $('#pv').replaceChildren(out);
+    setStage('Reel pronto!', 1, segs.length + ' clip · ' + (result.size / 1048576).toFixed(1) + ' MB');
+    window.PCLIP_RESULT = result;
+    endMode = 'done';
+  } catch (err) {
+    setStage('Qualcosa è andato storto', null, err.message || String(err));
+    $('#detail').className = 'err';
+  } finally {
+    busy = false; $('#go').disabled = !fileUrl; $('#back').disabled = false;
+    if (endMode === 'fail' && $('#pv .scan')) $('#pv').replaceChildren(); // niente scanner che gira a vuoto
+    setMode(endMode);
+    try { if (wake) wake.release(); } catch (e) {}
+  }
+}
+
+function unlockMedia() {
+  // va fatto dentro il tocco dell'utente, prima di qualsiasi attesa
+  try {
+    if (!actx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) { actx = new AC(); const src = actx.createMediaElementSource(vid); audioDest = actx.createMediaStreamDestination(); src.connect(audioDest); }
+    }
+    if (actx && actx.state === 'suspended') actx.resume();
+  } catch (e) { audioDest = null; }
+  try { const p = vid.play(); if (p) p.then(() => vid.pause()).catch(() => {}); } catch (e) {}
+}
+
+$('#go').addEventListener('click', () => { unlockMedia(); run(false); });
+$('#retry').addEventListener('click', () => { unlockMedia(); run(true); });
+$('#again').addEventListener('click', showSetup);
+$('#back').addEventListener('click', showSetup);
+
+$('#save').addEventListener('click', async () => {
+  if (!result) return;
+  const ext = result.type.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+  const name = 'instapadel-' + new Date().toLocaleDateString('it-IT').replace(/\//g, '-') + '.' + ext;
+  const msg = $('#saveMsg');
+  if (downloads) {
+    try { await downloads.save({ filename: name, data: result }); msg.textContent = 'Fatto: lo trovi nei download o dove l\'hai salvato.'; }
+    catch (e) { msg.textContent = e && e.code === 'declined' ? 'Salvataggio annullato.' : 'Non riesco a salvarlo da qui (' + (e && e.code || 'errore') + '). Apri la pagina in Safari e riprova.'; }
+    return;
+  }
+  const f = new File([result], name, { type: result.type });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); msg.textContent = 'Scegli "Salva video" per metterlo in Foto.'; return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(result); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  msg.textContent = 'Download avviato.';
+});
+
+// ---------- guida ----------
+const help = $('#help');
+const openHelp = () => { if (help.showModal) help.showModal(); else help.setAttribute('open', ''); };
+const closeHelp = () => { if (help.close) help.close(); else help.removeAttribute('open'); };
+$('#helpTop').addEventListener('click', openHelp);
+$('#helpBottom').addEventListener('click', openHelp);
+$('#helpClose').addEventListener('click', closeHelp);
+help.addEventListener('click', e => { // tocco sullo sfondo scuro: chiude
+  if (e.target !== help) return;
+  const r = help.getBoundingClientRect();
+  if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) closeHelp();
+});
+}
+</script>
+</body>
+</html>

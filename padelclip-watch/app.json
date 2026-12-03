@@ -1,0 +1,32 @@
+{
+  "configVersion": "v2",
+  "app": {
+    "appId": 1099001,
+    "appName": "InstaPadel",
+    "appType": "app",
+    "version": { "code": 2, "name": "0.2.0" },
+    "icon": "icon.png",
+    "vender": "giulio",
+    "description": "Segna gli highlight del padel con un tocco"
+  },
+  "permissions": [],
+  "runtime": {
+    "apiVersion": { "compatible": "1.0.0", "target": "1.0.1", "minVersion": "1.0.0" }
+  },
+  "debug": false,
+  "targets": {
+    "gtr-3": {
+      "module": { "page": { "pages": ["page/index"] } },
+      "platforms": [
+        { "name": "gtr-3", "deviceSource": 226 },
+        { "name": "gtr-3-w", "deviceSource": 227 }
+      ],
+      "designWidth": 454
+    }
+  },
+  "i18n": {
+    "en-US": { "appName": "InstaPadel" },
+    "it-IT": { "appName": "InstaPadel" }
+  },
+  "defaultLanguage": "en-US"
+}

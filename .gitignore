@@ -1,0 +1,5 @@
+# pacchetti compilati dell'app orologio (si rigenerano con zeus build)
+padelclip-watch/dist/
+node_modules/
+.DS_Store
+Thumbs.db
